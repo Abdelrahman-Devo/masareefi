@@ -79,6 +79,15 @@ dialog[open]{animation:pop .25s}dialog[open]::backdrop{animation:fade .25s}
 .tx .x{min-width:36px;padding:6px}
 .chip{transition:background .2s,color .2s}
 @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+.sub{font-size:.88rem;font-weight:700;margin:14px 0 6px;color:var(--mute)}
+.zi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.zh{display:flex;justify-content:space-between;align-items:center;gap:8px}.zh b{font-size:1rem}
+.zs{font-size:.78rem;color:var(--mute)}.zs b{color:var(--ink)}
+.zb{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}.zb i{display:block;height:100%;background:var(--main);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.zbtn{display:flex;gap:8px;margin-top:8px}.zbtn button{flex:1;font-size:.82rem;padding:9px 6px}
+.ib{border:0;background:transparent;padding:4px 8px;font-size:1rem;border-radius:10px}
+.bd{display:inline-block;font-size:.74rem;border-radius:99px;padding:2px 12px;background:var(--bg);color:var(--mute)}
+.bd.red{background:color-mix(in srgb,var(--bad) 16%,var(--card));color:var(--bad)}.bd.grn{background:color-mix(in srgb,var(--good) 16%,var(--card));color:var(--good)}
 .empty{color:var(--mute);text-align:center;padding:22px;font-size:.9rem}
 .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}.acts button{font-size:.78rem}
 .dock{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);z-index:5}
@@ -109,6 +118,12 @@ var l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL
 <div class="hero" id="hero"></div>
 <div class="wal" id="wal"></div>
 <div class="grid" id="grid"></div>
+<h2>📅 الالتزامات الشهرية <button onclick="openZ('ob')">+ إضافة</button></h2>
+<div id="obs"></div>
+<h2>💳 الديون <button onclick="openZ('debt')">+ إضافة</button></h2>
+<div id="debts"></div>
+<h2>🎯 أهداف الادخار <button onclick="openZ('goal')">+ هدف</button></h2>
+<div id="goals"></div>
 <h2>🥇 الذهب <button onclick="openM('gprice')">تحديث السعر</button></h2>
 <div id="gold"></div>
 <h2>النسب <button onclick="openM('pct')">تعديل</button></h2>
@@ -132,7 +147,7 @@ var l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL
 var B=[{k:'ess',n:'الأساسيات',e:'🏠',c:'#3b82f6',p:50},{k:'sav',n:'الادخار',e:'🏦',c:'#10b981',p:15},{k:'debt',n:'الديون',e:'💳',c:'#ef4444',p:10},{k:'fun',n:'الرفاهية',e:'🎉',c:'#f59e0b',p:10},{k:'cha',n:'الصدقات',e:'🤲',c:'#8b5cf6',p:5},{k:'inv',n:'الاستثمار',e:'📈',c:'#06b6d4',p:10}];
 var S={pct:{},tx:[]};
 try{var raw=localStorage.getItem('budget_v1');if(raw)S=JSON.parse(raw)}catch(e){}
-B.forEach(function(b){if(S.pct[b.k]==null)S.pct[b.k]=b.p});S.fee=S.fee||{pct:1,min:1};S.gold=S.gold||{p21:5740,d:'2026-12-02'};
+B.forEach(function(b){if(S.pct[b.k]==null)S.pct[b.k]=b.p});S.fee=S.fee||{pct:1,min:1};S.gold=S.gold||{p21:5740,d:'2026-12-02'};S.obs=S.obs||[];S.debts=S.debts||[];S.goals=S.goals||[];
 function lsave(){try{localStorage.setItem('budget_v1',JSON.stringify(S))}catch(e){}}
 function save(){S.ts=Date.now();lsave();push();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
 function nm(k){var b=B.filter(function(x){return x.k===k})[0];return b?b.e+' '+b.n:k}
@@ -173,23 +188,23 @@ S.tx.forEach(function(t){if(t.gid===gid&&salary)t.cyc=true})}
 var dlg=document.getElementById('dlg'),mode='';
 function openM(m){mode=m;var h='';if(m==='wallet'||m==='gbuy'||m==='gsell'||m==='ghave'||m==='gprice')return openX(m);
 if(m==='salary'||m==='income')h='<h3>'+(m==='salary'?'استلمت مرتب':'دخل إضافي')+'</h3><label>المبلغ (ج.م)</label><input id="amt" type="number" inputmode="decimal" min="0">'+wsel('وصلت على أنهي محفظة؟')+'<label>تاريخ الاستلام</label><input id="dt" type="date" value="'+today()+'"><p class="note">'+(m==='salary'?'هيبدأ دورة جديدة شهر كامل من التاريخ ده. الفلوس اللي فاضلة من الدورة اللي فاتت بتفضل زي ما هي وتتضاف عليها.':'هيتقسم على الـ6 حاجات بنفس النسب من غير ما يبدأ دورة جديدة.')+'</p>';
-else if(m==='expense')h='<h3>مصروف جديد</h3><label>من أنهي حاجة؟</label><select id="bk">'+B.map(function(b){return'<option value="'+b.k+'">'+b.e+' '+b.n+'</option>'}).join('')+'</select><label>المبلغ (ج.م)</label><input id="amt" type="number" inputmode="decimal" min="0">'+wsel('دفعت من')+'<label>ملاحظة</label><input id="nt" type="text" maxlength="60"><label>التاريخ</label><input id="dt" type="date" value="'+today()+'">';
+else if(m==='expense')h='<h3>مصروف جديد</h3><label>من أنهي حاجة؟</label><select id="bk" onchange="invUI()">'+B.map(function(b){return'<option value="'+b.k+'">'+b.e+' '+b.n+'</option>'}).join('')+'</select><label>المبلغ (ج.م)</label><input id="amt" type="number" inputmode="decimal" min="0">'+wsel('دفعت من')+'<div id="invx"></div><label>ملاحظة</label><input id="nt" type="text" maxlength="60"><label>التاريخ</label><input id="dt" type="date" value="'+today()+'">';
 else if(m==='transfer'){var op=function(s){return B.map(function(b,i){return'<option value="'+b.k+'"'+(i===s?' selected':'')+'>'+b.e+' '+b.n+'</option>'}).join('')};h='<h3>تحويل بين الحاجات</h3><label>من</label><select id="fr">'+op(0)+'</select><label>إلى</label><select id="to">'+op(1)+'</select><label>المبلغ (ج.م)</label><input id="amt" type="number" inputmode="decimal" min="0"><label>التاريخ</label><input id="dt" type="date" value="'+today()+'"><p class="note">الفلوس بتنتقل من رصيد لرصيد من غير ما تتحسب مصروف أو دخل.</p>'}
 else h='<h3>نسب التقسيم</h3>'+B.map(function(b){return'<div class="pr"><span>'+b.e+' '+b.n+'</span><input type="number" inputmode="decimal" min="0" max="100" data-k="'+b.k+'" value="'+S.pct[b.k]+'" oninput="sumP()"> %</div>'}).join('')+'<div class="note" id="ps"></div><p class="note">التعديل بيأثر على الدخل الجديد بس، الأرصدة القديمة مبتتغيرش.</p>';
 document.getElementById('dbody').innerHTML=h+'<div class="err" id="err"></div><div class="row"><button class="p" onclick="ok()">حفظ</button><button onclick="dlg.close()">إلغاء</button></div>';
 dlg.showModal();if(m==='pct')sumP()}
 function sumP(){var s=0;document.querySelectorAll('[data-k]').forEach(function(i){s+=+i.value||0});document.getElementById('ps').textContent='المجموع: '+s+'%'+(s===100?' ✓':' (لازم يبقى 100)')}
-function ok(){var err=document.getElementById('err');err.textContent='';if(mode==='edit')return okE(err);if(mode==='gprice'){var p=parseFloat(val('p21'));if(!(p>0)){err.textContent='اكتب سعر صحيح';return}S.gold={p21:p,d:today()};save();dlg.close();render();return}if(mode==='wallet')return okW(err);if(mode.indexOf('g')===0)return okG(err);
+function ok(){var err=document.getElementById('err');err.textContent='';if(mode==='edit')return okE(err);if(ZM.indexOf(mode)>=0)return okZ(err);if(mode==='gprice'){var p=parseFloat(val('p21'));if(!(p>0)){err.textContent='اكتب سعر صحيح';return}S.gold={p21:p,d:today()};save();dlg.close();render();return}if(mode==='wallet')return okW(err);if(mode.indexOf('g')===0)return okG(err);
 if(mode==='pct'){var n={},s=0;document.querySelectorAll('[data-k]').forEach(function(i){n[i.dataset.k]=+i.value||0;s+=+i.value||0});
 if(Math.abs(s-100)>0.001){err.textContent='المجموع لازم يبقى 100%';return}S.pct=n;save();dlg.close();render();return}
 var a=parseFloat(document.getElementById('amt').value),d=document.getElementById('dt').value;
 if(!(a>0)){err.textContent='اكتب مبلغ صحيح';return}if(!d){err.textContent='اختار التاريخ';return}
-if(mode==='transfer'){var fr=document.getElementById('fr').value,to=document.getElementById('to').value;if(fr===to){err.textContent='اختار حاجتين مختلفين';return}if(stats()[fr].bal<a){err.textContent='رصيد '+nm(fr)+' مش كفاية';return}S.tx.push({id:++uid,type:'tr',from:fr,to:to,amount:a,date:d})}else if(mode==='expense'){S.tx.push({id:++uid,type:'out',bucket:document.getElementById('bk').value,amount:a,note:document.getElementById('nt').value.trim(),date:d,w:document.getElementById('wl').value})}
+if(mode==='transfer'){var fr=document.getElementById('fr').value,to=document.getElementById('to').value;if(fr===to){err.textContent='اختار حاجتين مختلفين';return}if(stats()[fr].bal<a){err.textContent='رصيد '+nm(fr)+' مش كفاية';return}S.tx.push({id:++uid,type:'tr',from:fr,to:to,amount:a,date:d})}else if(mode==='expense'){var gx=null;if(val('bk')==='inv'&&document.getElementById('it')&&val('it')==='gold'){var gq=parseFloat(val('gg'));if(!(gq>0)){err.textContent='اكتب وزن الذهب بالجرام';return}gx={g:gq,k:+val('kr')}}S.tx.push({id:++uid,type:'out',bucket:document.getElementById('bk').value,amount:a,note:document.getElementById('nt').value.trim()||(gx?'شراء ذهب '+gx.g+' جم عيار '+gx.k:''),date:d,w:document.getElementById('wl').value,gold:gx||undefined})}
 else addIncome(a,d,mode==='salary',document.getElementById('wl').value);
-save();dlg.close();render()}
+var gm=gx?'اتضاف '+f(gx.g)+' جرام لمخزون الذهب — إجمالي '+f(gHold().g)+' جرام':'';save();dlg.close();render();if(gm)toast(gm)}
 var ref=null,dl=null;
 function sy(m){var e=document.getElementById('sync');if(e)e.textContent=m}
-function norm(r){r.pct=r.pct||{};B.forEach(function(b){if(r.pct[b.k]==null)r.pct[b.k]=b.p});r.tx=r.tx||[];r.fee=r.fee||{pct:1,min:1};r.gold=r.gold||{p21:5740,d:'2026-12-02'};return r}
+function norm(r){r.pct=r.pct||{};B.forEach(function(b){if(r.pct[b.k]==null)r.pct[b.k]=b.p});r.tx=r.tx||[];r.fee=r.fee||{pct:1,min:1};r.gold=r.gold||{p21:5740,d:'2026-12-02'};r.obs=r.obs||[];r.debts=r.debts||[];r.goals=r.goals||[];return r}
 function push(){if(!ref)return;ref.set({json:JSON.stringify(S)}).then(function(){sy('متزامن مع حسابك ✓')},function(){sy('فشلت المزامنة — البيانات محفوظة على الجهاز')})}
 (async function(){try{if(!window.claude){sy('البيانات محفوظة على الجهاز ده بس');return}
 dl=await claude.use('downloads');var u=await claude.use('user'),db=await claude.use('db');var id=u&&await u.id();
@@ -215,7 +230,7 @@ var L=S.tx.filter(function(t){if(!flt)return !t.hide;return t.type==='tr'?(t.fro
 document.getElementById('hist').innerHTML=L.length?L.map(row).join(''):'<div class="empty">'+(flt?'مفيش حركات في الحاجة دي':'لسه مفيش حركات — ابدأ بتسجيل مرتبك')+'</div>'}
 function row(t){var ic,col,ti,su,am,cl,sg;
 if(t.type==='wt'){ic='🏧';col='#64748b';ti='تحويل بين المحافظ';su=t.date+' · '+wn(t.from)+' ← '+wn(t.to);am=t.amount;sg='';cl=''}else if(t.type==='gh'){ic='🥇';col='#eab308';ti='ذهب عندي';su=t.date+' · '+t.gold.g+' جم عيار '+t.gold.k;am=t.cost||0;sg='';cl=''}else if(t.type==='tr'){ic='🔁';col='#64748b';ti='تحويل';su=t.date+' · '+nm(t.from)+' ← '+nm(t.to);am=t.amount;sg=flt?(t.to===flt?'+':'−'):'';cl=sg==='+'?'in':sg==='−'?'out':''}
-else if(t.type==='in'){ic=t.gold?'🥇':t.salary?'💵':'➕';col='#15803d';ti=t.gold?'بيع ذهب':t.salary?'مرتب':(t.hide?'دخل':'دخل إضافي');su=t.date+(flt?'':' · اتقسم على 6 حاجات')+' · '+wn(t.w||'sal');am=flt?t.amount:t.total;sg='+';cl='in'}
+else if(t.type==='in'){ic=t.gold?'🥇':t.salary?'💵':'➕';col='#15803d';ti=t.note?esc(t.note):t.gold?'بيع ذهب':t.salary?'مرتب':(t.hide?'دخل':'دخل إضافي');su=t.date+(flt||!t.gid?'':' · اتقسم على 6 حاجات')+' · '+wn(t.w||'sal');am=flt?t.amount:t.total;sg='+';cl='in'}
 else{var b=B.filter(function(x){return x.k===t.bucket})[0];ic=b.e;col=b.c;ti=esc(t.note||'مصروف');su=t.date+' · '+b.n+' · '+wn(t.w||'sal');am=t.amount;sg='−';cl='out'}
 return '<div class="tx"><div class="ic" style="--c:'+col+'">'+ic+'</div><div class="d"><b>'+ti+'</b><span>'+su+'</span></div><div class="a '+cl+'">'+sg+f(am)+'</div><button class="x" aria-label="تعديل" onclick="edit('+t.id+')">✏️</button><button class="x" aria-label="حذف الحركة" onclick="del('+t.id+')">🗑</button></div>'}
 var W=[{k:'sal',n:'محفظة المرتب',e:'🏦'},{k:'cash',n:'كاش في الإيد',e:'💵'}];
@@ -288,8 +303,75 @@ if(tot>0){var a=0,g=[];sg.forEach(function(x){var p=x[1]/tot*100;g.push(x[0]+' '
 function fx(){var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
 document.querySelectorAll('[data-n]').forEach(function(el,i){var to=+el.dataset.n,from=pv[i]==null?0:pv[i],suf=el.dataset.s||'';pv[i]=to;if(from===to||calm)return;
 var t0=performance.now();(function st(t){var k=Math.min(1,(t-t0)/700),e=1-Math.pow(1-k,3);el.textContent=f(from+(to-from)*e)+suf;if(k<1)requestAnimationFrame(st);else el.textContent=f(to)+suf})(t0)});
-document.querySelectorAll('.bar i,.mini i').forEach(function(e){var w=e.style.width;e.style.width='0';void e.offsetWidth;e.style.width=w})}
+document.querySelectorAll('.bar i,.mini i,.zb i').forEach(function(e){var w=e.style.width;e.style.width='0';void e.offsetWidth;e.style.width=w})}
 var _r3=render;render=function(){_r3();donut();fx()};
+var ZM=['ob','debt','goal','payob','paydebt','contrib','finish'],zid=null;
+function gi(a,id){return a.filter(function(x){return x.id===id})[0]}
+function bsel(id,k){return '<select id="'+id+'">'+B.map(function(b){return '<option value="'+b.k+'"'+(b.k===k?' selected':'')+'>'+b.e+' '+b.n+'</option>'}).join('')+'</select>'}
+function wsx2(w){return wsel('المحفظة').replace('value="'+w+'"','value="'+w+'" selected')}
+function lbl(l,i){return '<label>'+l+'</label>'+i}
+function inp(id,t,v){return '<input id="'+id+'" type="'+t+'"'+(t==='number'?' inputmode="decimal" min="0" step="any"':'')+' value="'+(v==null?'':esc(v))+'">'}
+function dstr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function paidOf(d){return S.tx.filter(function(t){return t.debt===d.id}).reduce(function(s,t){return s+t.amount},0)}
+function goalSaved(g){return (g.c||[]).reduce(function(s,x){return s+x.a},0)}
+function freeSav(){var r=stats().sav.bal;S.goals.forEach(function(g){if(!g.done)r-=goalSaved(g)});return r}
+function dueDate(o,ym){var y=+ym.slice(0,4),m=+ym.slice(5)-1;return new Date(y,m,Math.min(o.day,new Date(y,m+1,0).getDate()),12)}
+function obState(o){var n=D(today()),ym=dstr(n).slice(0,7),paid=S.tx.some(function(t){return t.ob===o.id&&t.ym===ym});
+if(paid){var nx=new Date(n.getFullYear(),n.getMonth()+1,1,12),y2=dstr(nx).slice(0,7),dd=dueDate(o,y2);return{paid:true,dd:dd,ym:y2,days:Math.round((dd-n)/864e5)}}
+var d2=dueDate(o,ym);return{paid:false,dd:d2,ym:ym,days:Math.round((d2-n)/864e5)}}
+function openZ(m,id){mode=m;zid=id||null;var h='',o,d,g;
+if(m==='ob'){o=zid?gi(S.obs,zid):{};h='<h3>'+(zid?'تعديل التزام':'التزام شهري جديد')+'</h3>'+lbl('الاسم (إيجار، إنترنت، قسط…)',inp('nm','text',o.name))+lbl('المبلغ (ج.م)',inp('amt','number',o.amt))+lbl('بيتدفع يوم كام في الشهر؟ (1–31)','<input id="dy" type="number" inputmode="numeric" min="1" max="31" value="'+(o.day||'')+'">')+lbl('بيتخصم من حاجة',bsel('bk',o.b||'ess'))+wsx2(o.w||'sal')}
+else if(m==='debt'){d=zid?gi(S.debts,zid):{};h='<h3>'+(zid?'تعديل دين':'دين جديد')+'</h3>'+lbl('النوع','<select id="kd"><option value="on"'+(d.k==='to'?'':' selected')+'>عليا (هسدده)</option><option value="to"'+(d.k==='to'?' selected':'')+'>ليا (هاخده)</option></select>')+lbl('الاسم (لمين / إيه)',inp('nm','text',d.name))+lbl('إجمالي المبلغ (ج.م)',inp('amt','number',d.total))+lbl('القسط الشهري (ج.م)',inp('mn','number',d.mon))}
+else if(m==='goal'){g=zid?gi(S.goals,zid):{};h='<h3>'+(zid?'تعديل هدف':'هدف ادخار جديد')+'</h3>'+lbl('الهدف (جواز، عربية، موبايل…)',inp('nm','text',g.name))+lbl('المبلغ المطلوب (ج.م)',inp('amt','number',g.target))+lbl('عايز تحققه إمتى؟ (اختياري)',inp('dt','date',g.date||''))}
+else if(m==='payob'){o=gi(S.obs,zid);h='<h3>دفع: '+esc(o.name)+'</h3>'+lbl('المبلغ (ج.م)',inp('amt','number',o.amt))+wsx2(o.w||'sal')+lbl('التاريخ',inp('dt','date',today()))}
+else if(m==='paydebt'){d=gi(S.debts,zid);var on=d.k!=='to',rm=Math.max(0,d.total-paidOf(d));h='<h3>'+(on?'سداد قسط: ':'تحصيل من: ')+esc(d.name)+'</h3>'+lbl('المبلغ (ج.م) — المتبقي '+f(rm),inp('amt','number',Math.min(d.mon||rm,rm)||''))+lbl(on?'بيتخصم من حاجة':'الفلوس تروح لحاجة',bsel('bk',on?'debt':'ess'))+wsx2('sal')+lbl('التاريخ',inp('dt','date',today()))}
+else if(m==='contrib'){g=gi(S.goals,zid);h='<h3>ادخر لـ '+esc(g.name)+'</h3><p class="note">المتاح في الادخار ومش متخصص لهدف: '+f(freeSav())+' ج.م</p>'+lbl('المبلغ (ج.م)',inp('amt','number',''))}
+else{g=gi(S.goals,zid);h='<h3>اشتريت: '+esc(g.name)+'</h3>'+lbl('دفعت كام فعلاً؟ (بيتخصم من الادخار)',inp('amt','number',goalSaved(g)||g.target))+wsx2('sal')+lbl('التاريخ',inp('dt','date',today()))}
+document.getElementById('dbody').innerHTML=h+'<div class="err" id="err"></div><div class="row"><button class="p" onclick="ok()">حفظ</button><button onclick="dlg.close()">إلغاء</button></div>';dlg.showModal()}
+function okZ(err){var m=mode,a=parseFloat(val('amt')),o,d,g,rec,nm,dt;function bad(t){err.textContent=t}
+if(m==='ob'){nm=val('nm').trim();var dy=parseInt(val('dy'));if(!nm)return bad('اكتب الاسم');if(!(a>0))return bad('اكتب المبلغ');if(!(dy>=1&&dy<=31))return bad('اليوم لازم يبقى من 1 لـ 31');
+rec={name:nm,amt:a,day:dy,b:val('bk'),w:val('wl')};if(zid)Object.assign(gi(S.obs,zid),rec);else{rec.id=++uid;S.obs.push(rec)}}
+else if(m==='debt'){nm=val('nm').trim();if(!nm)return bad('اكتب الاسم');if(!(a>0))return bad('اكتب إجمالي المبلغ');
+rec={k:val('kd'),name:nm,total:a,mon:parseFloat(val('mn'))||0};if(zid)Object.assign(gi(S.debts,zid),rec);else{rec.id=++uid;S.debts.push(rec)}}
+else if(m==='goal'){nm=val('nm').trim();if(!nm)return bad('اكتب اسم الهدف');if(!(a>0))return bad('اكتب المبلغ المطلوب');
+rec={name:nm,target:a,date:val('dt')||''};if(zid)Object.assign(gi(S.goals,zid),rec);else{rec.id=++uid;rec.c=[];rec.done=false;S.goals.push(rec)}}
+else if(m==='payob'){o=gi(S.obs,zid);dt=val('dt');if(!(a>0))return bad('اكتب مبلغ صحيح');if(!dt)return bad('اختار التاريخ');
+S.tx.push({id:++uid,type:'out',bucket:o.b,amount:a,note:o.name,date:dt,w:val('wl'),ob:o.id,ym:obState(o).ym})}
+else if(m==='paydebt'){d=gi(S.debts,zid);dt=val('dt');if(!(a>0))return bad('اكتب مبلغ صحيح');if(!dt)return bad('اختار التاريخ');
+if(d.k!=='to')S.tx.push({id:++uid,type:'out',bucket:val('bk'),amount:a,note:'قسط: '+d.name,date:dt,w:val('wl'),debt:d.id});
+else S.tx.push({id:++uid,type:'in',bucket:val('bk'),amount:a,total:a,note:'تحصيل: '+d.name,date:dt,w:val('wl'),debt:d.id})}
+else if(m==='contrib'){g=gi(S.goals,zid);if(!(a>0))return bad('اكتب مبلغ صحيح');if(a>freeSav()+0.001)return bad('المتاح في الادخار '+f(freeSav())+' بس — حوّل لرصيد الادخار الأول');
+g.c=g.c||[];g.c.push({id:++uid,a:a,d:today()})}
+else{g=gi(S.goals,zid);dt=val('dt');if(!(a>0))return bad('اكتب مبلغ صحيح');if(!dt)return bad('اختار التاريخ');
+S.tx.push({id:++uid,type:'out',bucket:'sav',amount:a,note:'تحقيق هدف: '+g.name,date:dt,w:val('wl'),goal:g.id});g.done=true;g.spent=a}
+save();dlg.close();render();toast('اتحفظ ✓')}
+function zdel(k,id){document.getElementById('dbody').innerHTML='<h3>تمسح '+(k==='ob'?'الالتزام':k==='debt'?'الدين':'الهدف')+'؟</h3><p class="note">'+(k==='goal'?'الفلوس المخصصة ليه بترجع للادخار الحر.':'المدفوعات اللي اتسجلت قبل كده هتفضل في الحركات.')+'</p><div class="row"><button class="dng" onclick="zdo(\''+k+'\','+id+')">امسح</button><button onclick="dlg.close()">إلغاء</button></div>';dlg.showModal()}
+function zdo(k,id){var key=k==='ob'?'obs':k==='debt'?'debts':'goals';S[key]=S[key].filter(function(x){return x.id!==id});save();dlg.close();render()}
+function zb(k,id){return '<span><button class="ib" aria-label="تعديل" onclick="openZ(\''+k+'\','+id+')">✏️</button><button class="ib" aria-label="حذف" onclick="zdel(\''+k+'\','+id+')">🗑</button></span>'}
+function obsR(){var el=document.getElementById('obs');if(!S.obs.length){el.innerHTML='<div class="empty">مفيش التزامات لسه — زي الإيجار والنت والاشتراكات اللي بتدفعها كل شهر.</div>';return}
+var L=S.obs.map(function(o){return{o:o,s:obState(o)}}).sort(function(a,b){return (a.s.paid-b.s.paid)||(a.s.days-b.s.days)}),tot=0,left=0;
+L.forEach(function(x){tot+=x.o.amt;if(!x.s.paid)left+=x.o.amt});
+el.innerHTML='<div class="zs" style="margin-bottom:8px">إجمالي الالتزامات الشهرية <b>'+f(tot)+'</b> ج.م · لسه ما اتدفعش الشهر ده <b>'+f(left)+'</b></div>'+L.map(function(x){var s=x.s,o=x.o;
+var bd=s.paid?'<span class="bd grn">اتدفع ✓</span>':s.days<0?'<span class="bd red">متأخر '+(-s.days)+' يوم</span>':s.days===0?'<span class="bd red">النهاردة</span>':'<span class="bd'+(s.days<=3?' red':'')+'">بعد '+s.days+' يوم</span>';
+return '<div class="zi"><div class="zh"><b>'+esc(o.name)+'</b>'+zb('ob',o.id)+'</div><div class="zs">'+f(o.amt)+' ج.م · يوم '+o.day+' كل شهر · '+(s.paid?'الجاي: ':'الاستحقاق: ')+dstr(s.dd)+'</div><div class="zh" style="margin-top:8px">'+bd+(s.paid?'':'<button class="p" style="padding:6px 18px" onclick="openZ(\'payob\','+o.id+')">دفعت</button>')+'</div></div>'}).join('')}
+function dcard(d){var p=paidOf(d),rm=Math.max(0,d.total-p),pc=d.total>0?Math.min(100,p/d.total*100):0,on=d.k!=='to',ml=d.mon>0&&rm>0?Math.ceil(rm/d.mon):0,end='';
+if(ml>0){var e=new Date();e.setMonth(e.getMonth()+ml);end=' · يخلص تقريباً '+dstr(e).slice(0,7)}
+return '<div class="zi"><div class="zh"><b>'+esc(d.name)+'</b>'+zb('debt',d.id)+'</div><div class="zs">'+(on?'سددت ':'استلمت ')+f(p)+' من '+f(d.total)+' · المتبقي <b>'+f(rm)+'</b>'+(d.mon>0?' · القسط '+f(d.mon)+' شهرياً':'')+'</div><div class="zb"><i style="width:'+pc+'%"></i></div>'+(rm<=0?'<span class="bd grn">خلص ✓ 🎉</span>':(ml?'<div class="zs">باقي '+ml+' شهر'+end+'</div>':'')+'<div class="zbtn"><button class="p" onclick="openZ(\'paydebt\','+d.id+')">'+(on?'سدد قسط':'استلمت فلوس')+'</button></div>')+'</div>'}
+function debtsR(){var el=document.getElementById('debts');if(!S.debts.length){el.innerHTML='<div class="empty">مفيش ديون مسجلة. اضغط «+ إضافة» وحدد لو الدين عليك ولا ليك.</div>';return}
+var cy=cycle(),al=cy?cy.amount*S.pct.debt/100:0,mon=0,tot=0,on=S.debts.filter(function(d){return d.k!=='to'}),to=S.debts.filter(function(d){return d.k==='to'}),h='';
+on.forEach(function(d){var r=Math.max(0,d.total-paidOf(d));if(r>0){mon+=Math.min(d.mon||r,r);tot+=r}});
+if(on.length)h+='<div class="sub">ديون عليا</div><div class="zs" style="margin-bottom:8px">متبقي عليك <b>'+f(tot)+'</b> ج.م · أقساط الشهر <b>'+f(mon)+'</b>'+(al?' · نصيب الديون من المرتب <b>'+f(al)+'</b> '+(mon>al?'<span class="ng">⚠️ أقل من الأقساط</span>':'✓'):'')+'</div>'+on.map(dcard).join('');
+if(to.length)h+='<div class="sub">ديون ليا</div>'+to.map(dcard).join('');el.innerHTML=h}
+function gcard(g){var sd=g.done?(g.spent||0):goalSaved(g),pc=g.target>0?Math.min(100,sd/g.target*100):0,need='';
+if(!g.done&&g.date){var late=D(g.date)<D(today()),mo=Math.max(1,Math.ceil((D(g.date)-D(today()))/(864e5*30.44)));need=late?'⚠️ الموعد عدّى':'محتاج تدخر حوالي '+f(Math.max(0,g.target-sd)/mo)+' ج.م شهرياً ('+mo+' شهر)'}
+return '<div class="zi"><div class="zh"><b>'+(g.done?'✅ ':'🎯 ')+esc(g.name)+'</b>'+zb('goal',g.id)+'</div><div class="zs">'+f(sd)+' / '+f(g.target)+' ج.م · '+Math.round(pc)+'%'+(g.date?' · الموعد '+g.date:'')+'</div><div class="zb"><i style="width:'+pc+'%"></i></div>'+(need?'<div class="zs">'+need+'</div>':'')+(g.done?'<span class="bd grn">اتحقق 🎉</span>':'<div class="zbtn"><button class="p" onclick="openZ(\'contrib\','+g.id+')">➕ ادخر</button><button onclick="openZ(\'finish\','+g.id+')">🛍️ اشتريته</button></div>')+'</div>'}
+function goalsR(){var el=document.getElementById('goals'),sv=stats().sav.bal,res=0;S.goals.forEach(function(g){if(!g.done)res+=goalSaved(g)});
+el.innerHTML='<div class="zs" style="margin-bottom:8px">رصيد الادخار <b>'+f(sv)+'</b> · متخصص للأهداف <b>'+f(res)+'</b> · حر <b class="'+(sv-res<0?'ng':'')+'">'+f(sv-res)+'</b></div>'+(S.goals.length?S.goals.slice().sort(function(a,b){return (a.done?1:0)-(b.done?1:0)}).map(gcard).join(''):'<div class="empty">مفيش أهداف لسه — زي جواز أو عربية أو موبايل. اضغط «+ هدف».</div>')}
+var _r4=render;render=function(){_r4();obsR();debtsR();goalsR()};
+function goldFields(){return '<label>العيار</label><select id="kr"><option>24</option><option selected>21</option><option>18</option></select><label>الوزن (جرام)</label><input id="gg" type="number" inputmode="decimal" min="0" step="0.01"><p class="note">هيتضاف لمخزون الذهب وتشوفه في قسم الذهب 🥇</p>'}
+function invUI(){var x=document.getElementById('invx');if(!x)return;if(val('bk')!=='inv'){x.innerHTML='';return}
+x.innerHTML='<label>الاستثمار ده في إيه؟</label><select id="it" onchange="invUI2()"><option value="gold">🥇 ذهب</option><option value="other">📦 حاجة تانية</option></select><div id="ity">'+goldFields()+'</div>'}
+function invUI2(){document.getElementById('ity').innerHTML=val('it')==='gold'?goldFields():'<p class="note">اكتب نوعه في الملاحظة تحت (أسهم، عقار، شهادة…).</p>'}
 document.body.classList.add('first');setTimeout(function(){document.body.classList.remove('first')},1400);
 render();
 </script>
