@@ -138,6 +138,7 @@ var l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL
 <button onclick="document.getElementById('rf').click()">📥 استرجاع نسخة</button>
 </div>
 <input id="rf" type="file" accept=".json,application/json" hidden onchange="imp(this)">
+<button style="width:100%;margin-top:6px" onclick="trashM()">♻️ المحذوفات (استرجاع حاجة اتمسحت)</button>
 <div class="note" id="sync">بيتحقق من المزامنة…</div>
 </main>
 <nav class="dock"><button onclick="openM('salary')"><span>💵</span>مرتب</button><button onclick="openM('income')"><span>➕</span>دخل</button><button class="p" onclick="openM('expense')"><span>➖</span>مصروف</button><button onclick="openM('transfer')"><span>🔁</span>تحويل</button></nav>
@@ -147,7 +148,7 @@ var l=document.createElement("link");l.rel="manifest";l.href=URL.createObjectURL
 var B=[{k:'ess',n:'الأساسيات',e:'🏠',c:'#3b82f6',p:50},{k:'sav',n:'الادخار',e:'🏦',c:'#10b981',p:15},{k:'debt',n:'الديون',e:'💳',c:'#ef4444',p:10},{k:'fun',n:'الرفاهية',e:'🎉',c:'#f59e0b',p:10},{k:'cha',n:'الصدقات',e:'🤲',c:'#8b5cf6',p:5},{k:'inv',n:'الاستثمار',e:'📈',c:'#06b6d4',p:10}];
 var S={pct:{},tx:[]};
 try{var raw=localStorage.getItem('budget_v1');if(raw)S=JSON.parse(raw)}catch(e){}
-B.forEach(function(b){if(S.pct[b.k]==null)S.pct[b.k]=b.p});S.fee=S.fee||{pct:1,min:1};S.gold=S.gold||{p21:5740,d:'2026-12-02'};S.obs=S.obs||[];S.debts=S.debts||[];S.goals=S.goals||[];
+B.forEach(function(b){if(S.pct[b.k]==null)S.pct[b.k]=b.p});S.fee=S.fee||{pct:1,min:1};S.gold=S.gold||{p21:5740,d:'2026-12-02'};S.obs=S.obs||[];S.debts=S.debts||[];S.goals=S.goals||[];S.dels=S.dels||[];S.trash=S.trash||[];
 function lsave(){try{localStorage.setItem('budget_v1',JSON.stringify(S))}catch(e){}}
 function save(){S.ts=Date.now();lsave();push();try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
 function nm(k){var b=B.filter(function(x){return x.k===k})[0];return b?b.e+' '+b.n:k}
@@ -174,11 +175,11 @@ document.getElementById('pnote').textContent=B.map(function(b){return b.n+' '+S.
 hist();
 }
 function del(id){var t=S.tx.filter(function(x){return x.id===id})[0];if(!t)return;
-var m=t.gold&&t.type==='in'?'بيع الذهب ده هيتلغي.':t.type==='in'?'الدخل ده هيتمسح بالكامل من كل الحاجات ('+f(t.total||t.amount)+' ج.م).':t.type==='gh'?'الذهب ده هيتشال من المسجل عندك.':t.type==='wt'?'التحويل بين المحافظ (وأي رسوم معاه) هيتلغي.':t.type==='tr'?'التحويل هيتلغي والفلوس ترجع لمكانها.':'المصروف ('+f(t.amount)+' ج.م'+(t.note?' · '+esc(t.note):'')+') هيتلغي والمبلغ يرجع لرصيد '+nm(t.bucket)+'.';
+var m=t.gold&&t.type==='in'?'بيع الذهب ده هيتلغي.':t.type==='in'&&t.gid?'⚠️ ده جزء من '+(S.tx.some(function(y){return y.gid===t.gid&&y.salary})?'مرتب':'دخل')+' إجماليه '+f(gTot(t))+' ج.م اتقسم على الـ6 حاجات — المسح هيشيله كله من كل الحاجات!':t.type==='in'?'الدخل ده هيتلغي والمبلغ يتشال من رصيده.':t.type==='gh'?'الذهب ده هيتشال من المسجل عندك.':t.type==='wt'?'التحويل بين المحافظ (وأي رسوم معاه) هيتلغي.':t.type==='tr'?'التحويل هيتلغي والفلوس ترجع لمكانها.':'المصروف ('+f(t.amount)+' ج.م'+(t.note?' · '+esc(t.note):'')+') هيتلغي والمبلغ يرجع لرصيد '+nm(t.bucket)+'.';
 document.getElementById('dbody').innerHTML='<h3>تمسح الحركة دي؟</h3><p class="note">'+m+'</p><div class="row"><button class="dng" onclick="doDel('+id+')">امسح</button><button onclick="dlg.close()">إلغاء</button></div>';dlg.showModal()}
 function doDel(id){var t=S.tx.filter(function(x){return x.id===id})[0];if(!t)return;
-var rm=S.tx.filter(function(x){return x.id===id||(t.gid&&x.gid===t.gid)});S.tx=S.tx.filter(function(x){return rm.indexOf(x)<0});
-save();dlg.close();render();toast('اتمسحت الحركة','تراجع',function(){S.tx=S.tx.concat(rm);save();render()})}
+var rm=S.tx.filter(function(x){return x.id===id||(t.gid&&x.gid===t.gid)});S.tx=S.tx.filter(function(x){return rm.indexOf(x)<0});tomb(rm);S.trash=(S.trash||[]).concat([{at:Date.now(),rows:rm}]).slice(-20);
+save();dlg.close();render();toast('اتمسحت الحركة','تراجع',function(){S.tx=S.tx.concat(rm);untomb(rm);save();render()})}
 function split(total){var out={},sum=0;B.forEach(function(b){out[b.k]=Math.floor(total*S.pct[b.k])/100;sum+=out[b.k]});
 out.ess=Math.round((out.ess+total-sum)*100)/100;return out}
 var uid=Date.now();
@@ -201,16 +202,16 @@ var a=parseFloat(document.getElementById('amt').value),d=document.getElementById
 if(!(a>0)){err.textContent='اكتب مبلغ صحيح';return}if(!d){err.textContent='اختار التاريخ';return}
 if(mode==='transfer'){var fr=document.getElementById('fr').value,to=document.getElementById('to').value;if(fr===to){err.textContent='اختار حاجتين مختلفين';return}if(stats()[fr].bal<a){err.textContent='رصيد '+nm(fr)+' مش كفاية';return}S.tx.push({id:++uid,type:'tr',from:fr,to:to,amount:a,date:d})}else if(mode==='expense'){var gx=null;if(val('bk')==='inv'&&document.getElementById('it')&&val('it')==='gold'){var gq=parseFloat(val('gg'));if(!(gq>0)){err.textContent='اكتب وزن الذهب بالجرام';return}gx={g:gq,k:+val('kr')}}S.tx.push({id:++uid,type:'out',bucket:document.getElementById('bk').value,amount:a,note:document.getElementById('nt').value.trim()||(gx?'شراء ذهب '+gx.g+' جم عيار '+gx.k:''),date:d,w:document.getElementById('wl').value,gold:gx||undefined})}
 else addIncome(a,d,mode==='salary',document.getElementById('wl').value);
-var gm=gx?'اتضاف '+f(gx.g)+' جرام لمخزون الذهب — إجمالي '+f(gHold().g)+' جرام':'';save();dlg.close();render();if(gm)toast(gm)}
+var gm=gx?'اتضاف '+f(gx.g)+' جرام لمخزون الذهب — إجمالي '+f(gHold().g)+' جرام':'';if(!gm&&mode==='expense'){var bk2=val('bk');if(stats()[bk2].bal<0)gm='⚠️ رصيد '+nm(bk2)+' بقى بالسالب — سجّل المرتب أو حوّل من حاجة تانية'}save();dlg.close();render();if(gm)toast(gm)}
 var ref=null,dl=null;
 function sy(m){var e=document.getElementById('sync');if(e)e.textContent=m}
-function norm(r){r.pct=r.pct||{};B.forEach(function(b){if(r.pct[b.k]==null)r.pct[b.k]=b.p});r.tx=r.tx||[];r.fee=r.fee||{pct:1,min:1};r.gold=r.gold||{p21:5740,d:'2026-12-02'};r.obs=r.obs||[];r.debts=r.debts||[];r.goals=r.goals||[];return r}
+function norm(r){r.pct=r.pct||{};B.forEach(function(b){if(r.pct[b.k]==null)r.pct[b.k]=b.p});r.tx=r.tx||[];r.fee=r.fee||{pct:1,min:1};r.gold=r.gold||{p21:5740,d:'2026-12-02'};r.obs=r.obs||[];r.debts=r.debts||[];r.goals=r.goals||[];r.dels=r.dels||[];r.trash=r.trash||[];return r}
 function push(){if(!ref)return;ref.set({json:JSON.stringify(S)}).then(function(){sy('متزامن مع حسابك ✓')},function(){sy('فشلت المزامنة — البيانات محفوظة على الجهاز')})}
 (async function(){try{if(!window.claude){sy('البيانات محفوظة على الجهاز ده بس');return}
 dl=await claude.use('downloads');var u=await claude.use('user'),db=await claude.use('db');var id=u&&await u.id();
 if(!db||!id){sy('المزامنة مش متاحة — البيانات محفوظة على الجهاز ده بس');return}
 ref=db.collection('data/users/'+id).doc('budget');
-ref.onSnapshot(function(s){var d=s.exists&&s.data();if(d&&d.json){try{var r=JSON.parse(d.json);if((r.ts||0)>(S.ts||0)){S=norm(r);lsave();render()}else if((r.ts||0)<(S.ts||0)){push();return}}catch(e){}sy('متزامن مع حسابك ✓')}else{push()}},function(){sy('فشلت المزامنة — البيانات محفوظة على الجهاز')})}catch(e){sy('البيانات محفوظة على الجهاز ده بس')}})();
+ref.onSnapshot(function(s){var d=s.exists&&s.data();if(d&&d.json){try{var r=norm(JSON.parse(d.json)),m=norm(mergeS(S,r)),a0=JSON.stringify(S);if(a0!==JSON.stringify(m)){try{localStorage.setItem('budget_prev',a0)}catch(e){}S=m;lsave();render()}if(JSON.stringify(S)!==d.json)push()}catch(e){}sy('متزامن مع حسابك ✓')}else{push()}},function(){sy('فشلت المزامنة — البيانات محفوظة على الجهاز')})}catch(e){sy('البيانات محفوظة على الجهاز ده بس')}})();
 function dls(name,data){if(dl){dl.save({filename:name,data:data}).catch(function(){});return}
 try{var u=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1500)}catch(e){toast('التحميل مش متاح هنا')}}
 function q(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
@@ -218,10 +219,10 @@ function exCsv(){var rows=[['التاريخ','النوع','الحاجة','الم
 if(t.type==='gh')rows.push([t.date,'ذهب عندي',t.gold.g+' جرام عيار '+t.gold.k,t.cost||0,'']);else if(t.type==='wt')rows.push([t.date,'تحويل محافظ',wn(t.from)+' إلى '+wn(t.to),t.amount,'']);else if(t.type==='tr')rows.push([t.date,'تحويل',nm(t.from)+' إلى '+nm(t.to),t.amount,'']);else rows.push([t.date,t.type==='in'?(t.salary?'مرتب':'دخل'):'مصروف',nm(t.bucket),t.amount,t.note||''])});
 dls('masareefi.csv','\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\n'))}
 function exJson(){dls('masareefi-backup.json',JSON.stringify(S))}
-function imp(inp){var fl=inp.files[0];if(!fl)return;var rd=new FileReader();rd.onload=function(){try{var r=JSON.parse(rd.result);if(!r||!Array.isArray(r.tx))throw 0;var prev=S;S=norm(r);save();render();toast('اتسترجعت النسخة','تراجع',function(){S=prev;save();render()})}catch(e){toast('الملف ده مش نسخة احتياطية صحيحة')}inp.value=''};rd.readAsText(fl)}
+function imp(inp){var fl=inp.files[0];if(!fl)return;var rd=new FileReader();rd.onload=function(){try{var r=JSON.parse(rd.result);if(!r||!Array.isArray(r.tx))throw 0;var prev=JSON.parse(JSON.stringify(S)),ids={},dd=(r.dels||[]).slice();allIds(r).forEach(function(i){ids[i]=1});allIds(prev).forEach(function(i){if(!ids[i])dd.push(i)});r.dels=dd;S=norm(r);save();render();toast('اتسترجعت النسخة','تراجع',function(){S=prev;S.dels=(prev.dels||[]).filter(function(i){return !ids[i]});save();render()})}catch(e){toast('الملف ده مش نسخة احتياطية صحيحة')}inp.value=''};rd.readAsText(fl)}
 var flt='',tt=null,undoFn=null;
 function setF(k,sc){flt=k;hist();if(sc)document.getElementById('chips').scrollIntoView({behavior:'smooth'})}
-function toast(m,l,fn){var e=document.getElementById('toast');undoFn=fn||null;e.innerHTML='<span></span>'+(l?'<button onclick="doUndo()"></button>':'');e.firstChild.textContent=m;if(l)e.lastChild.textContent=l;e.hidden=false;clearTimeout(tt);tt=setTimeout(function(){e.hidden=true},7000)}
+function toast(m,l,fn){var e=document.getElementById('toast');undoFn=fn||null;e.innerHTML='<span></span>'+(l?'<button onclick="doUndo()"></button>':'');e.firstChild.textContent=m;if(l)e.lastChild.textContent=l;e.hidden=false;clearTimeout(tt);tt=setTimeout(function(){e.hidden=true},12000)}
 function doUndo(){if(undoFn)undoFn();undoFn=null;document.getElementById('toast').hidden=true}
 function hist(){var cs='<button class="chip'+(flt?'':' on')+'" onclick="setF(\'\')">الكل</button>';
 B.forEach(function(b){cs+='<button class="chip'+(flt===b.k?' on':'')+'" onclick="setF(\''+b.k+'\')">'+b.e+' '+b.n+'</button>'});
@@ -294,8 +295,8 @@ else{if(!(a>0)){err.textContent='اكتب مبلغ صحيح';return}if(!d){err.t
 if(t.type==='out'){t.bucket=val('bk');t.amount=a;t.w=val('wl');t.note=val('nt').trim();t.date=d}
 else if(t.type==='tr'){if(val('fr')===val('to')){err.textContent='اختار حاجتين مختلفين';return}t.from=val('fr');t.to=val('to');t.amount=a;t.date=d}
 else if(t.type==='wt'){var fr=val('dir'),fe=parseFloat(val('fee'))||0,x=S.tx.filter(function(y){return y.gid===t.gid&&y.type==='out'})[0];t.from=fr;t.to=fr==='sal'?'cash':'sal';t.amount=a;t.date=d;
-if(fe>0){if(x){x.amount=fe;x.w=fr;x.date=d;x.bucket=val('fb')}else S.tx.push({id:++uid,gid:t.gid,type:'out',bucket:val('fb'),amount:fe,note:'رسوم سحب/تحويل',date:d,w:fr})}else if(x)S.tx=S.tx.filter(function(y){return y!==x})}
-else if(t.type==='in'){if(t.gid){var gs=S.tx.filter(function(y){return y.gid===t.gid}),sal=gs.some(function(y){return y.salary});S.tx=S.tx.filter(function(y){return y.gid!==t.gid});addIncome(a,d,sal,val('wl'))}else{t.amount=a;t.total=a;t.date=d;t.w=val('wl')}}}
+if(fe>0){if(x){x.amount=fe;x.w=fr;x.date=d;x.bucket=val('fb')}else S.tx.push({id:++uid,gid:t.gid,type:'out',bucket:val('fb'),amount:fe,note:'رسوم سحب/تحويل',date:d,w:fr})}else if(x){S.tx=S.tx.filter(function(y){return y!==x});tomb([x])}}
+else if(t.type==='in'){if(t.gid){var gs=S.tx.filter(function(y){return y.gid===t.gid}),sal=gs.some(function(y){return y.salary});tomb(gs);S.tx=S.tx.filter(function(y){return y.gid!==t.gid});addIncome(a,d,sal,val('wl'))}else{t.amount=a;t.total=a;t.date=d;t.w=val('wl')}}}
 save();dlg.close();render();toast('اتعدّل ✓')}
 function donut(){var R=stats(),tot=0,sg=[];B.forEach(function(b){var v=Math.max(0,R[b.k].bal);tot+=v;sg.push([b.c,v])});
 var hero=document.getElementById('hero'),d=document.createElement('div');d.className='donut';
@@ -346,7 +347,7 @@ else{g=gi(S.goals,zid);dt=val('dt');if(!(a>0))return bad('اكتب مبلغ صح
 S.tx.push({id:++uid,type:'out',bucket:'sav',amount:a,note:'تحقيق هدف: '+g.name,date:dt,w:val('wl'),goal:g.id});g.done=true;g.spent=a}
 save();dlg.close();render();toast('اتحفظ ✓')}
 function zdel(k,id){document.getElementById('dbody').innerHTML='<h3>تمسح '+(k==='ob'?'الالتزام':k==='debt'?'الدين':'الهدف')+'؟</h3><p class="note">'+(k==='goal'?'الفلوس المخصصة ليه بترجع للادخار الحر.':'المدفوعات اللي اتسجلت قبل كده هتفضل في الحركات.')+'</p><div class="row"><button class="dng" onclick="zdo(\''+k+'\','+id+')">امسح</button><button onclick="dlg.close()">إلغاء</button></div>';dlg.showModal()}
-function zdo(k,id){var key=k==='ob'?'obs':k==='debt'?'debts':'goals';S[key]=S[key].filter(function(x){return x.id!==id});save();dlg.close();render()}
+function zdo(k,id){var key=k==='ob'?'obs':k==='debt'?'debts':'goals';S[key]=S[key].filter(function(x){return x.id!==id});S.dels.push(id);save();dlg.close();render()}
 function zb(k,id){return '<span><button class="ib" aria-label="تعديل" onclick="openZ(\''+k+'\','+id+')">✏️</button><button class="ib" aria-label="حذف" onclick="zdel(\''+k+'\','+id+')">🗑</button></span>'}
 function obsR(){var el=document.getElementById('obs');if(!S.obs.length){el.innerHTML='<div class="empty">مفيش التزامات لسه — زي الإيجار والنت والاشتراكات اللي بتدفعها كل شهر.</div>';return}
 var L=S.obs.map(function(o){return{o:o,s:obState(o)}}).sort(function(a,b){return (a.s.paid-b.s.paid)||(a.s.days-b.s.days)}),tot=0,left=0;
@@ -372,6 +373,25 @@ function goldFields(){return '<label>العيار</label><select id="kr"><option
 function invUI(){var x=document.getElementById('invx');if(!x)return;if(val('bk')!=='inv'){x.innerHTML='';return}
 x.innerHTML='<label>الاستثمار ده في إيه؟</label><select id="it" onchange="invUI2()"><option value="gold">🥇 ذهب</option><option value="other">📦 حاجة تانية</option></select><div id="ity">'+goldFields()+'</div>'}
 function invUI2(){document.getElementById('ity').innerHTML=val('it')==='gold'?goldFields():'<p class="note">اكتب نوعه في الملاحظة تحت (أسهم، عقار، شهادة…).</p>'}
+function tomb(a){a.forEach(function(x){if(S.dels.indexOf(x.id)<0)S.dels.push(x.id)})}
+function untomb(a){S.dels=S.dels.filter(function(i){return !a.some(function(x){return x.id===i})})}
+function allIds(x){var r=[];['tx','obs','debts','goals'].forEach(function(k){(x[k]||[]).forEach(function(y){r.push(y.id)})});return r}
+function mergeS(L,R){var nw=(R.ts||0)>(L.ts||0)?R:L,od=nw===R?L:R,o={},dl={};
+o.pct=nw.pct;o.fee=nw.fee;o.gold=nw.gold;o.ts=Math.max(L.ts||0,R.ts||0);
+(L.dels||[]).concat(R.dels||[]).forEach(function(i){dl[i]=1});o.dels=Object.keys(dl).map(Number);var tm={};(L.trash||[]).concat(R.trash||[]).forEach(function(g){tm[g.at]=g});o.trash=Object.keys(tm).map(function(k){return tm[k]}).slice(-20);
+['tx','obs','debts','goals'].forEach(function(k){var m={};[od[k]||[],nw[k]||[]].forEach(function(a){a.forEach(function(x){if(!dl[x.id])m[x.id]=x})});o[k]=Object.keys(m).map(function(i){return m[i]})});
+o.goals.forEach(function(g){var m={};[L,R].forEach(function(z){var h=(z.goals||[]).filter(function(y){return y.id===g.id})[0];if(h)(h.c||[]).forEach(function(c){if(!dl[c.id])m[c.id]=c})});g.c=Object.keys(m).map(function(i){return m[i]})});
+return o}
+function gTot(t){return t.gid?S.tx.filter(function(y){return y.gid===t.gid}).reduce(function(a,y){return a+y.amount},0):t.amount}
+function dsc(r){var h=r[0],sm=r.filter(function(y){return y.type==='in'}).reduce(function(a,y){return a+y.amount},0);
+if(sm>0)return (r.some(function(y){return y.salary})?'💵 مرتب ':'➕ دخل ')+f(sm)+' ج.م';
+if(h.type==='wt')return '🏧 تحويل محافظ '+f(h.amount)+' ج.م';if(h.type==='tr')return '🔁 تحويل '+f(h.amount)+' ج.م';if(h.type==='gh')return '🥇 ذهب عندي';
+return '➖ '+esc(h.note||'مصروف')+' '+f(h.amount)+' ج.م'}
+function trashM(){var T=(S.trash||[]).slice().reverse();
+document.getElementById('dbody').innerHTML='<h3>♻️ المحذوفات</h3><p class="note">آخر 20 حاجة اتمسحت — دوس «استرجاع» عشان ترجعها.</p>'+(T.length?T.map(function(g){return '<div class="tx"><div class="d"><b>'+dsc(g.rows)+'</b><span>'+(g.rows[0].date||'')+'</span></div><button class="p" style="padding:6px 14px" onclick="untrash('+g.at+')">استرجاع</button></div>'}).join(''):'<div class="empty">مفيش محذوفات.</div>')+'<div class="row"><button onclick="dlg.close()">قفل</button></div>';dlg.showModal()}
+function untrash(at){var g=(S.trash||[]).filter(function(x){return x.at===at})[0];if(!g)return;var map={};
+S.tx=S.tx.concat(g.rows.map(function(r){var n=JSON.parse(JSON.stringify(r));n.id=++uid;if(r.gid){if(!map[r.gid])map[r.gid]=++uid;n.gid=map[r.gid]}return n}));
+S.trash=S.trash.filter(function(x){return x.at!==at});save();dlg.close();render();toast('اتسترجعت ✓')}
 document.body.classList.add('first');setTimeout(function(){document.body.classList.remove('first')},1400);
 render();
 </script>
